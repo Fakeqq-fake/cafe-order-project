@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Кафе — Спринт 2</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f4f0;color:#242b28;font:16px system-ui,Arial}header{background:#203d34;color:white;padding:20px 5%;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}h1,h2,h3{margin:0 0 16px}header h1{margin:0;font-size:23px}main{max-width:1100px;margin:28px auto;padding:0 16px}.panel{background:white;border:1px solid #e0e4df;border-radius:14px;padding:22px;margin-bottom:18px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}button,input,select{font:inherit;padding:10px 14px;border:1px solid #cbd4ce;border-radius:8px}button{background:#27634e;color:white;border:0;cursor:pointer;margin:3px}button:hover{background:#194b39}button:disabled{opacity:.45;cursor:not-allowed}.secondary{background:#606d66}.danger{background:#a33d37}input,select{max-width:100%;margin:5px 0}label{display:block;margin-top:8px}.login{max-width:420px;margin:65px auto}.login input,.login select{width:100%}.line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:9px 0;border-bottom:1px solid #eee}.tag{display:inline-block;background:#e6eee8;padding:5px 10px;border-radius:20px;font-size:14px}.tables{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:10px}.table{padding:18px;background:#dcece1;color:#204b38;border-radius:9px;text-align:center}.busy{background:#f5dfc4;color:#754c20}.muted{color:#66736b;font-size:14px}.error{color:#a33d37}.hidden{display:none!important}.total{font-size:23px;font-weight:bold;margin:16px 0}nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}nav button.active{background:#203d34;outline:2px solid #9bb9a9}.order{border:1px solid #dfe5df;border-radius:10px;padding:16px;margin:10px 0}.order h3{margin-bottom:8px}.notice{padding:12px;background:#fff2d6;border-radius:8px;margin-bottom:12px}progress{width:100%;accent-color:#27634e}
+</style>
+</head>
+<body>
+<header><h1>Кафе · Спринт 2</h1><div id="account"></div></header>
+<main>
+<div id="login" class="panel login">
+<h2>Вход сотрудника</h2>
+<form id="loginForm"><label>Роль</label><select id="role"><option value="waiter">Официант</option><option value="cook">Повар</option></select><label>Логин</label><input id="username" required autocomplete="username"><label>Пароль</label><input id="password" type="password" required autocomplete="current-password"><button type="submit">Войти</button></form>
+<p id="loginError" class="error"></p><p class="muted">Официант: waiter / 1234<br>Повар: cook / 1234</p></div>
+<div id="app" class="hidden"><nav id="nav"></nav><div id="message" role="status"></div><div id="content"></div></div>
+</main>
+<script>
+const menu=[{id:1,name:'Цезарь',price:350},{id:2,name:'Бургер',price:450},{id:3,name:'Пицца',price:600},{id:4,name:'Паста',price:420},{id:5,name:'Картофель фри',price:180},{id:6,name:'Капучино',price:190},{id:7,name:'Чай',price:120},{id:8,name:'Чизкейк',price:270}];
+const key='cafe_sprint_2';
+let role=null,view='',table=1,cart={};
+const $=id=>document.getElementById(id);
+function read(){return JSON.parse(localStorage.getItem(key)||'[]')}
+function save(orders){try{localStorage.setItem(key,JSON.stringify(orders));return true}catch(e){notice('Ошибка сохранения заказов.');return false}}
+function notice(text){$('message').textContent=text;$('message').className='notice'}
+function clearNotice(){$('message').textContent='';$('message').className=''}
+function money(n){return n.toLocaleString('ru-RU')+' ₽'}
+function total(items){return items.reduce((s,p)=>s+p.price*p.qty,0)}
+function items(){return menu.filter(p=>cart[p.id]>0).map(p=>({...p,qty:cart[p.id]}))}
+$('loginForm').onsubmit=e=>{e.preventDefault();const r=$('role').value;if($('username').value!==r||$('password').value!=='1234'){$('loginError').textContent='Неверный логин или пароль';return}role=r;sessionStorage.setItem('cafe_role_sprint_2',r);$('loginError').textContent='';start()};
+function start(){$('login').classList.add('hidden');$('app').classList.remove('hidden');$('account').innerHTML=(role==='waiter'?'Официант':'Повар')+' <button class="secondary" onclick="logout()">Выйти</button>';go(role==='waiter'?'new':'kitchen')}
+function logout(){sessionStorage.removeItem('cafe_role_sprint_2');role=null;cart={};$('app').classList.add('hidden');$('login').classList.remove('hidden');$('account').textContent='';$('password').value='';clearNotice()}
+const pages={new:'Новый заказ',orders:'Мои заказы',hall:'План зала',kitchen:'Кухонный экран',stats:'Статистика',sprints:'Спринты проекта'};
+function go(v){const allowed=role==='waiter'?['new']:['kitchen'];if(!allowed.includes(v))return;view=v;clearNotice();render()}
+function render(){if(!role)return;$('nav').innerHTML=(role==='waiter'?['new']:['kitchen']).map(v=>`<button class="${v===view?'active':'secondary'}" onclick="go('${v}')">${pages[v]}</button>`).join('');try{({new:renderNew,kitchen:renderKitchen})[view]()}catch(e){$('content').textContent='Ошибка загрузки данных из хранилища.'}}
+function renderNew(){$('content').innerHTML=`<div class="grid"><section class="panel"><h2>Меню</h2>${menu.map(p=>`<div class="line"><span>${p.name}<br><small>${money(p.price)}</small></span><button onclick="change(${p.id},1)">Добавить</button></div>`).join('')}</section><section class="panel"><h2>Новый заказ</h2><label>Столик</label><select onchange="table=Number(this.value)">${Array.from({length:10},(_,i)=>`<option value="${i+1}" ${table===i+1?'selected':''}>Столик ${i+1}</option>`).join('')}</select><div id="cart"></div></section></div>`;renderCart()}
+function renderCart(){const a=items();$('cart').innerHTML=(a.length?a.map(p=>`<div class="line"><span>${p.name}<br>${money(p.price*p.qty)}</span><div><button onclick="change(${p.id},-1)" ${p.qty===1?'disabled':''}>−</button>${p.qty}<button onclick="change(${p.id},1)">+</button></div></div>`).join(''):'<p class="muted">Заказ пуст</p>')+`<div class="total">Итого: ${money(total(a))}</div><button onclick="sendOrder()" ${a.length?'':'disabled'}>Отправить на кухню</button>`}
+function change(id,delta){if(role!=='waiter'||!menu.some(p=>p.id===id))return;cart[id]=Math.max(1,(cart[id]||0)+delta);renderCart()}
+function sendOrder(){if(role!=='waiter'||!items().length||table<1||table>10)return;const orders=read();orders.push({id:Math.max(0,...orders.map(o=>o.id))+1,table,items:items(),status:'Новый',time:new Date().toISOString()});if(save(orders)){cart={};render();notice('Заказ отправлен на кухню.')}}
+const next={'Новый':'Готовится','Готовится':'Готов','Готов':'Выдан'};
+function transition(id,status){const orders=read(),o=orders.find(o=>o.id===id);if(!o)return;const valid=(role==='cook'&&['Готовится','Готов'].includes(status)&&next[o.status]===status);if(!valid){notice('Недопустимый переход статуса.');return}o.status=status;if(save(orders)){render();notice('Статус заказа обновлён.')}}
+function orderCard(o){let buttons='';if(role==='cook'&&['Новый','Готовится'].includes(o.status))buttons=`<button onclick="transition(${o.id},'${next[o.status]}')">${o.status==='Новый'?'Начать готовить':'Заказ готов'}</button>`;return `<article class="order"><div class="line"><h3>Заказ №${o.id} · Столик ${o.table}</h3><span class="tag">${o.status}</span></div><p class="muted">${new Date(o.time).toLocaleString('ru-RU')}</p>${o.items.length?o.items.map(p=>`<div>${p.name} × ${p.qty}</div>`).join(''):'<p class="error">Ошибка: нет позиций</p>'}<p><b>${money(total(o.items))}</b></p>${o.items.length?buttons:''}</article>`}
+function renderKitchen(){const a=read().filter(o=>!['Выдан','Отменён'].includes(o.status));$('content').innerHTML=`<section class="panel"><h2>Кухонный экран</h2>${a.length?a.map(orderCard).join(''):'<p>Активных заказов нет.</p>'}</section>`}
+window.addEventListener('storage',e=>{if(e.key===key&&role&&view!=='new')render()});
+const remembered=sessionStorage.getItem('cafe_role_sprint_2');if(['waiter','cook'].includes(remembered)){role=remembered;start()}
+</script>
+</body>
+</html>
